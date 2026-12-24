@@ -48,12 +48,13 @@ const num = (v, max = 1e9) => { v = Number(v); return Number.isFinite(v) && v >=
 const isQi = i => Number.isInteger(i) && i >= 0 && i < Q.length;
 function cleanAns(qi, a){
   if (!a || typeof a !== "object") return null;
+  const sure = [1, 2, 3].includes(a.c) ? {c: a.c} : {}; // how sure you said you were: 1 guessing, 2 fairly sure, 3 sure
   if (isRank(Q[qi])) {
     const ord = Array.isArray(a.ord) ? a.ord.map(Number) : [];
-    return ord.length === 5 && new Set(ord).size === 5 && ord.every(x => Number.isInteger(x) && x >= 0 && x < 5) ? {ord, set: !!a.set} : null;
+    return ord.length === 5 && new Set(ord).size === 5 && ord.every(x => Number.isInteger(x) && x >= 0 && x < 5) ? {ord, set: !!a.set, ...sure} : null;
   }
   const p = Array.isArray(a.p) ? [...new Set(a.p.map(Number))].filter(x => Number.isInteger(x) && x >= 0 && x < 8).slice(0, 3) : [];
-  return {p};
+  return {p, ...sure};
 }
 function cleanSet(x, list){
   const set = newSet();
@@ -131,7 +132,7 @@ function normalise(o){
   const cc = cleanCustom(sets.custom); if (cc) s.sets.custom = cc;
   addMocks(s.mocks, (Array.isArray(o.mocks) ? o.mocks : []).map(cleanArchived)); addMocks(s.mocks, slotMock(s)); // every finished mock, never capped
   s.setId = s.sets[o.setId] && (o.setId === "custom" || PAPER_IDS.includes(o.setId)) ? o.setId : "p1";
-  for (const k of Object.keys(o.att || {})) { const i = +k; if (isQi(i) && Array.isArray(o.att[k])) s.att[i] = o.att[k].slice(-5).map(a => { const r = {g: num(a && a.g, 20), m: num(a && a.m, 20) || 20, t: num(a && a.t, 1e14)}; const sec = Math.floor(num(a && a.s, 3600)); if (sec > 0) r.s = sec; return r; }); }
+  for (const k of Object.keys(o.att || {})) { const i = +k; if (isQi(i) && Array.isArray(o.att[k])) s.att[i] = o.att[k].slice(-5).map(a => { const r = {g: num(a && a.g, 20), m: num(a && a.m, 20) || 20, t: num(a && a.t, 1e14)}; const sec = Math.floor(num(a && a.s, 3600)); if (sec > 0) r.s = sec; if (a && [1, 2, 3].includes(a.c)) r.c = a.c; return r; }); }
   for (const d of Object.keys(o.days || {})) { const x = o.days[d]; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && x) s.days[d] = {g: num(x.g), m: num(x.m), n: num(x.n)}; }
   s.hist = (Array.isArray(o.hist) ? o.hist : []).slice(-200).filter(h => h && typeof h === "object").map(h => ({t: num(h.t, 1e14), name: String(h.name || "Set").slice(0, 80), g: num(h.g), m: num(h.m) || 1, n: num(h.n), total: num(h.total), mode: h.mode === "exam" ? "exam" : "practice", c: num(h.c, 1e14)}));
   for (const k of Object.keys(o.sent || {})) { const i = +k; if (isQi(i)) s.sent[i] = 1; }
@@ -351,6 +352,7 @@ function addAttempt(s, set, qi, submit = true){
   const sc = qScore(set, qi);
   const spent = set.qs && set.qs[qi] > 0 ? Math.min(3600, set.qs[qi]) : 0; // seconds the practice timer ran on this question
   (s.att[qi] = s.att[qi] || []).push(spent ? {g:sc.got, m:sc.max, t:Date.now(), s:spent} : {g:sc.got, m:sc.max, t:Date.now()});
+  if (set.ans[qi] && set.ans[qi].c) s.att[qi][s.att[qi].length - 1].c = set.ans[qi].c;
   if (set.qs) delete set.qs[qi];
   if (s.att[qi].length > 5) s.att[qi] = s.att[qi].slice(-5); // keep the last 5 attempts per question
   const d = s.days[today()] = s.days[today()] || {g:0, m:0, n:0};
@@ -598,6 +600,41 @@ function crow(pos, o, text, cls, pts, note){
   return `<div class="crow ${cls}"><span class="pos">${pos}</span><span class="letter">${L[o]}</span><span class="ctext">${text}${note ? `<span class="cmove">${note}</span>` : ""}</span><span class="pts">${pts}</span></div>`;
 }
 
+const NTH = ["1st", "2nd", "3rd", "4th", "5th"];
+// The order the explanations are read in: a ranking in the key's order; best-three with the key's three first, then your wrong picks.
+function explainOrder(q, a){
+  if (isRank(q)) return q.k.split("").map(c => L.indexOf(c));
+  const w = i => q.k.includes(L[i]) ? 0 : a && a.p.includes(i) ? 1 : 2;
+  return q.o.map((_, i) => i).sort((x, y) => w(x) - w(y) || x - y);
+}
+// Above each explanation: where the option belongs and where you put it.
+function placeHtml(set, qi, idx){
+  const q = Q[qi], a = set.ans[qi], tag = (cls, key, you) => `<span class="xpos ${cls}"><b>${key}</b>${you ? ` · ${you}` : ""}</span>`;
+  if (isRank(q)) {
+    const kr = keyRank(q, idx), ur = userRank(set, qi, idx);
+    return !ur ? tag("none", `Belongs ${NTH[kr - 1]}`, "") : ur === kr ? tag("b4", `✓ ${NTH[kr - 1]}`, "you had it here") : tag("b" + optPts(set, qi, idx), `Belongs ${NTH[kr - 1]}`, `you put it ${NTH[ur - 1]}`);
+  }
+  const key = q.k.includes(L[idx]), chose = !!a && a.p.includes(idx);
+  return key ? tag(chose ? "b4" : "b0", chose ? "✓ One of the best three" : "One of the best three", chose ? "you chose it" : "you didn’t choose it")
+    : tag(chose ? "b0" : "none", "Not in the best three", chose ? "you chose it" : "");
+}
+// Phones: the key and your answer as two rows of letters, in place of the two full lists (each explanation says where its option belongs).
+function stripHtml(set, qi){
+  const q = Q[qi], a = set.ans[qi], rank = isRank(q), key = q.k.split("").map(c => L.indexOf(c));
+  const you = !a ? [] : rank ? (a.set ? a.ord : []) : a.p.slice().sort((x, y) => x - y), names = l => l.map(o => L[o]).join(", ");
+  const row = (label, l, cls) => `<span class="vl">${label}</span><span class="vs">${l.length ? l.map(o => `<i class="${cls(o)}">${L[o]}</i>`).join("") : "Not answered"}</span>`;
+  return `<div class="vstrip" role="img" aria-label="Correct ${rank ? "order" : "three"}: ${names(key)}. Your answer: ${names(you) || "not answered"}.">${row("Correct", key, () => "key")}${row("You", you, o => "b" + (rank ? optPts(set, qi, o) : q.k.includes(L[o]) ? 4 : 0))}</div>`;
+}
+const SURE = {1: "Guessing", 2: "Fairly sure", 3: "Sure"};
+function sureHtml(a){
+  return `<div class="sure" role="group" aria-label="How sure are you? Optional"><span>How sure are you? <small>Optional</small></span><span class="sureb">${[1, 2, 3].map(c => `<button type="button" class="chipbtn" id="sure-${c}" data-act="sure" data-c="${c}" aria-pressed="${a.c === c}">${SURE[c]}</button>`).join("")}</span></div>`;
+}
+function sureNote(a, sc){
+  if (!a || !a.c) return "";
+  const t = a.c === 3 && sc.got / sc.max < SURE_WRONG ? "You were sure of this one. Mistakes you feel sure about are the ones most likely to repeat, so read the reasoning closely."
+    : a.c === 1 && sc.got === sc.max ? `Right, but you were guessing, so it comes back in Spaced review in ${REVIEW_DAYS[0]} days.` : "";
+  return t ? `<p class="surenote">${t}</p>` : "";
+}
 function renderCard(){
   const card = document.getElementById("card");
   if (ui.building) { card.innerHTML = builderHtml(); destroyDrag(); animateCard("build"); return; }
@@ -636,12 +673,10 @@ function renderCard(){
       });
       h += "</div>";
     }
+    if (set.mode === "practice" && complete(set, qi)) h += sureHtml(a);
   } else {
-    h += `<div class="xcol"><p class="xhead">${rank ? "Why each option sits where it does" : "Why each option is or isn’t one of the best three"}</p><div class="xlist">`;
-    q.o.forEach(([text, why], idx) => { h += `<div class="xitem" style="--i:${idx}"><span class="letter">${L[idx]}</span><div><span class="otext">${text}</span><span class="xwhy"><b>Justification:</b> ${linkCites(why)}</span></div></div>`; });
-    h += "</div></div>";
     const sc = qScore(set, qi);
-    h += `<div class="result"><div class="scoreline"><span class="sr-only">${sc.got} out of ${sc.max} marks</span><span class="sv" aria-hidden="true">${sc.got} / ${sc.max} marks</span></div><div class="compare"><div class="ccol"><h4>Your answer</h4><div class="crows">`;
+    h += `<div class="reveal"><div class="result"><div class="scoreline"><span class="sr-only">${sc.got} out of ${sc.max} marks</span><span class="sv" aria-hidden="true">${sc.got} / ${sc.max} marks</span></div>${sureNote(a, sc)}${stripHtml(set, qi)}<div class="compare"><div class="ccol"><h4>Your answer</h4><div class="crows">`;
     if (rank) {
       const ORD = ["1st", "2nd", "3rd", "4th", "5th"];
       if (a && a.set) a.ord.forEach((o, pos) => { const pts = optPts(set, qi, o), kr = keyRank(q, o);
@@ -655,9 +690,12 @@ function renderCard(){
     }
     h += `</div></div><div class="ccol key"><h4>Correct answer</h4><div class="crows">`;
     q.k.split("").forEach((ch, pos) => { const o = L.indexOf(ch); h += crow(rank ? pos + 1 : "", o, q.o[o][0], "neutral", ""); });
-    h += `</div></div></div>`;
+    h += `</div></div></div></div>`;
+    h += `<div class="xcol"><p class="xhead">${rank ? "Why each option sits where it does, best first" : "Why each option is or isn’t one of the best three"}</p><div class="xlist">`;
+    explainOrder(q, a).forEach((idx, i) => { const [text, why] = q.o[idx]; h += `<div class="xitem" style="--i:${i}"><span class="letter">${L[idx]}</span><div>${placeHtml(set, qi, idx)}<span class="otext">${text}</span><span class="xwhy"><b>Justification:</b> ${linkCites(why)}</span></div></div>`; });
+    h += `</div></div><div class="rmore">`;
     h += `<div class="takeaway"><span class="tlabel">Pattern · ${q.a}</span>${q.tk}<a class="tlink" href="#guide-${q.g}">${THEMES[q.g]} playbook →</a></div>`;
-    h += statsHtml(qi) + `</div>`;
+    h += statsHtml(qi) + `</div></div>`;
   }
   h += `<div class="actions"><div class="act-l"><button type="button" class="btn" data-act="prev"${k === 0 ? " disabled" : ""}>Previous</button><button type="button" class="btn flagbig nd-only" data-act="flag" aria-pressed="${flagged(qi)}">${FLAG}<span>${flagged(qi) ? "Flagged for review" : "Flag for review"}</span></button></div><div class="act-r">`;
   if (set.mode === "practice" && rev) h += `<button type="button" class="btn" data-act="retry">Try again</button>`;
@@ -892,6 +930,39 @@ function rollSummaryHtml(set){
     (nm ? `<button type="button" class="btn primary" data-act="build" data-kind="mistakes">Practise my mistakes</button>` : "") + `</div></div>`;
   return h;
 }
+// Spaced review: a question you got wrong (or guessed) and have since got fully right comes back after 2 days, then 7, then
+// 21, so it is still there on the day. Right answers count once a day; a guess doesn't count, so it starts again at 2 days.
+// One you get wrong again goes back to My mistakes. Returns the questions due now, most overdue first.
+// Pure: att is S.att. Tested by tools/test-review.mjs.
+const REVIEW_DAYS = [2, 7, 21], REVIEW_MAX = 10;
+function reviewDue(att, now){
+  const DAY = 864e5, full = a => !!a && a.m > 0 && a.g >= a.m, out = [];
+  for (const k of Object.keys(att || {})) {
+    const l = att[k]; if (!Array.isArray(l) || !l.length || !full(l[l.length - 1])) continue;
+    if (!l.some(a => !full(a) || a.c === 1)) continue; // always right and never a guess: nothing to review
+    let run = 0, last = 0;
+    for (const a of l) { if (!full(a) || a.c === 1) { run = 0; last = 0; } else if (!run || a.t - last >= 0.8 * DAY) { run++; last = a.t; } }
+    if (run > REVIEW_DAYS.length) continue; // right after every gap: learned
+    const over = now - l[l.length - 1].t - REVIEW_DAYS[Math.max(0, run - 1)] * DAY;
+    if (over >= 0) out.push({qi: +k, over});
+  }
+  return out.sort((x, y) => y.over - x.over || x.qi - y.qi).map(x => x.qi);
+}
+function reviewList(){ return reviewDue(S.att, Date.now()).filter(i => isQi(i) && !heldQ(i)); }
+// How your confidence matched your marks, from the latest attempt at each question where you said how sure you were:
+// {1: {n, g, m}, 2: ..., 3: ..., wrong: [questions you were sure of but scored under 80% on, lowest first]}. Pure.
+const SURE_WRONG = 0.8;
+function sureStats(att){
+  const r = {1: {n: 0, g: 0, m: 0}, 2: {n: 0, g: 0, m: 0}, 3: {n: 0, g: 0, m: 0}, wrong: []}, low = [];
+  for (const k of Object.keys(att || {})) {
+    const l = att[k], a = Array.isArray(l) && l[l.length - 1]; if (!a || !r[a.c] || !(a.m > 0)) continue;
+    r[a.c].n++; r[a.c].g += a.g; r[a.c].m += a.m;
+    if (a.c === 3 && a.g / a.m < SURE_WRONG) low.push({qi: +k, p: a.g / a.m});
+  }
+  r.wrong = low.sort((x, y) => x.p - y.p || x.qi - y.qi).map(x => x.qi);
+  return r;
+}
+function sureList(){ return sureStats(S.att).wrong.filter(i => isQi(i) && !heldQ(i)); }
 function weakList(){ return Q.map((_, i) => i).filter(i => { const a = lastAtt(i); return a && a.g / a.m < 0.7; }).sort((x, y) => { const a = lastAtt(x), b = lastAtt(y); return a.g / a.m - b.g / b.m; }); }
 function pickFresh(pool, n){
   const unseen = shuffle(pool.filter(i => !S.att[i])), seen = shuffle(pool.filter(i => S.att[i]));
@@ -1018,6 +1089,8 @@ function builderHtml(){
   h += `<button type="button" class="bcard" data-act="build" data-kind="quick"><b>Quick 10</b><span>10 random questions from all papers, unseen ones first. Practice mode.</span></button>`;
   h += `<button type="button" class="bcard" data-act="build" data-kind="weak"${weak ? "" : " disabled"}><b>Weak spots</b><span>${weak ? `Up to 20 of the ${weak} questions you last scored under 70% on, lowest first.` : "Nothing yet: questions you score under 70% on will appear here."}</span></button>`;
   h += `<button type="button" class="bcard" data-act="build" data-kind="mistakes"${mist ? "" : " disabled"}><b>Practise my mistakes</b><span>${mist ? `${mist} mistake${mist === 1 ? "" : "s"} waiting (questions where your latest attempt lost marks). Oldest mistakes first, so what you got wrong long ago comes back before what you got wrong today. ${ROLL} at a time, topped up as you go; stop whenever you like.` : "Nothing yet: questions where you lose marks will appear here."}</span></button>`;
+  const nr = reviewList().length;
+  h += `<button type="button" class="bcard" data-act="build" data-kind="review"${nr ? "" : " disabled"}><b>Spaced review</b><span>${nr ? `${nr} question${nr === 1 ? "" : "s"} due. You got ${nr === 1 ? "it" : "them"} right after a mistake or a guess; this checks ${nr === 1 ? "it has" : "they have"} stuck. Up to ${REVIEW_MAX} at a time.` : `Nothing due: questions you put right come back here after ${REVIEW_DAYS[0]}, ${REVIEW_DAYS[1]} and ${REVIEW_DAYS[2]} days.`}</span></button>`;
   const nf = flagList().length;
   h += `<button type="button" class="bcard" data-act="build" data-kind="flagged"${nf ? "" : " disabled"}><b>Flagged questions</b><span>${nf ? `The ${nf} question${nf === 1 ? "" : "s"} you’ve flagged to come back to. Practice mode.` : "Nothing flagged yet: use the flag on any question to collect it here."}</span></button>`;
   h += `</div><div class="callout mxpoint"><div class="wrow"><span><b>Timed mocks are in the Mock exams tab:</b> ${mockCountWord()} fixed ${MOCK_RANK + MOCK_BEST}-question papers in ${MOCK_SECS / 60} minutes.</span><button type="button" class="btn small" data-act="view" data-v="mocks">Open Mock exams</button></div></div>`;
@@ -1067,6 +1140,8 @@ function buildQuiz(kind, arg){
   else if (kind === "flagged") { list = flagList(); name = "Flagged questions"; }
   else if (kind === "weak") { list = weakList().slice(0, 20); name = "Weak spots"; }
   else if (kind === "mistakes") { list = nextBatch(mistakesList(), [], ROLL); name = "My mistakes"; } // rolling: tops up as you go
+  else if (kind === "review") { list = reviewList().slice(0, REVIEW_MAX); name = "Spaced review"; }
+  else if (kind === "sure") { list = sureList().slice(0, 20); name = "Sure but wrong"; }
   else if (kind === "area") { list = shuffle(pickFresh(all.filter(i => Q[i].d === arg), 12)); name = DOMAINS[arg]; }
   else if (kind === "theme") { list = shuffle(all.filter(i => Q[i].g === arg)); name = THEMES[arg]; }
   if (!list.length) return;
@@ -1119,6 +1194,7 @@ function renderPanelRaw(){
   h += `<div><p class="plabel">Flagged · ${fl.length}</p>` + (fl.length
     ? `<div class="flaglist">${fl.map(([qi, k]) => `<button type="button" class="fchip${k === set.cur ? " cur" : ""}" data-act="go" data-k="${k}" aria-label="Go to flagged question ${k + 1}">${k + 1}</button>`).join("")}</div><button type="button" class="btn small" data-act="next-flag">Next flagged</button>`
     : `<p class="muted">Flag a question (or press F) to come back to it. Flags stay until you remove them.</p>`) + `</div>`;
+  h += `<button type="button" class="tourlink kbhint" data-act="keys">Keyboard shortcuts</button>`;
   h += storageOk
     ? `<p class="saved">✓ Progress saved on this device. It stays when you come back in this browser.</p>`
     : `<p class="saved warn">This browser isn’t saving progress (it may be a private window). Use a normal window, or copy a progress code in Settings.</p>`;
@@ -1196,18 +1272,46 @@ function peerLine(no, p){
   return !d ? "" : pc != null ? `Better than <b>${pc}%</b> of people` : `Not enough results yet to compare`;
 }
 let goalMemo = null; // today's target stays put as you work through it (worked out once per day and exam date)
-function todayHtml(){
+function todayGoal(){ // {left, done, mocksToday, g: today's target or null, met}
   const day = today(), left = daysLeft(S.exam, day), done = S.days[day] ? S.days[day].n : 0;
   const mockDay = r => dkey(new Date(r.created)), mocksToday = (S.mocks || []).filter(r => mockDay(r) === day).length;
+  if (left == null || left < 0) return {left, done, mocksToday, g: null, met: false};
+  const key = day + "|" + S.exam;
+  if (!goalMemo || goalMemo.key !== key) {
+    const before = (S.mocks || []).filter(r => r.mockNo && mockDay(r) < day), last = before.length ? Math.max(...before.map(r => r.created)) : 0;
+    goalMemo = {key, g: dailyGoal(left, {mocksLeft: MOCK_ORDER.filter(n => !before.some(r => r.mockNo === n)).length, since: last ? daysLeft(day, mockDay({created: last})) : Infinity,
+      mistakes: mistakesList().length, unseen: PRACTICE.filter(i => !S.att[i]).length})};
+  }
+  const g = goalMemo.g;
+  return {left, done, mocksToday, g, met: left > 0 && done >= g.mistakes + g.fresh && (!g.mock || mocksToday > 0)};
+}
+// The one thing to do next, for the "Up next" card on the Practice page. Pure: f holds the facts homeStep() collects.
+// Returns {t: title, b: a line of detail, act, kind, arg, qi, go: button text ("" = no button)}.
+function nextStep(f){
+  const s = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, build = (t, b, go, kind, arg) => ({t, b, go, act: "build", kind, arg});
+  const goal = () => { const t = goalText(f.left, f.g).replace(/^[^:]*: /, ""); return t.charAt(0).toUpperCase() + t.slice(1); }; // the card shows the countdown itself
+  if (!f.answered) return {t: "Start with your first question", b: "Answer it, press Check answer, then read why each option belongs where it does.", go: "Start", act: "carry-on", qi: f.first};
+  if (f.left === 0) return {t: goalText(0, f.g), b: "", go: ""};
+  if (f.due) return build(`${s(f.due, "question")} due for review`, "You put these right a while ago. Getting them right again is what makes them stick.", "Start review", "review");
+  if (f.g && f.met) return build("Today’s target is done", "Anything more today is a bonus.", "Quick 10", "quick");
+  if (f.g && f.g.mock && f.mock && !f.mocksToday) return build(goal(), "It’s a mock day: 56 questions in 105 minutes.", `Start ${f.mockName}`, "mock", f.mock);
+  if (f.g && f.g.mistakes && f.mistakes) return build(goal(), `${f.done} answered so far today.`, "Practise my mistakes", "mistakes");
+  if (f.g && f.g.fresh) return build(goal(), `${f.done} answered so far today.`, "Quick 10", "quick");
+  if (f.mistakes >= ROLL) return build(`${s(f.mistakes, "mistake")} to put right`, `Oldest first, ${ROLL} at a time. Stop whenever you like.`, "Practise my mistakes", "mistakes");
+  if (f.paper) return {t: `Carry on with ${f.paper}`, b: `${f.paperDone} of 32 answered.`, go: "Carry on", act: "carry-on", qi: f.paperNext};
+  if (f.mock) return build(`Ready for ${f.mockName}?`, "56 questions in 105 minutes, marked like the real test.", `Start ${f.mockName}`, "mock", f.mock);
+  return build("Keep it fresh", "Ten questions from across the papers.", "Quick 10", "quick");
+}
+function homeStep(){
+  const tg = todayGoal(), mk = nextMock(), ids = PAPER_IDS.slice().sort((x, y) => (y === S.setId) - (x === S.setId));
+  const open = id => listOf(id).filter(i => !complete(S.sets[id], i)), pid = ids.find(id => { const n = open(id).length; return n > 0 && n < 32; });
+  return {...nextStep({answered: Object.keys(S.att).length, first: listOf(ids[0])[0], due: reviewList().length, mistakes: mistakesList().length, ...tg, mock: mk, mockName: mk ? mockLabel(mk) : "",
+    paper: pid ? PAPERS[pid].name : "", paperDone: pid ? 32 - open(pid).length : 0, paperNext: pid ? open(pid)[0] : 0}), left: tg.left};
+}
+function todayHtml(){
+  const {left, done, mocksToday, g, met} = todayGoal(), day = today();
   let h = `<div class="pgoal"><p class="xhead">Today</p>`;
-  if (left != null && left >= 0) {
-    const key = day + "|" + S.exam;
-    if (!goalMemo || goalMemo.key !== key) {
-      const before = (S.mocks || []).filter(r => r.mockNo && mockDay(r) < day), last = before.length ? Math.max(...before.map(r => r.created)) : 0;
-      goalMemo = {key, g: dailyGoal(left, {mocksLeft: MOCK_ORDER.filter(n => !before.some(r => r.mockNo === n)).length, since: last ? daysLeft(day, mockDay({created: last})) : Infinity,
-        mistakes: mistakesList().length, unseen: PRACTICE.filter(i => !S.att[i]).length})};
-    }
-    const g = goalMemo.g, target = g.mistakes + g.fresh, met = left > 0 && done >= target && (!g.mock || mocksToday);
+  if (g) {
     h += `<p class="pgline">${esc(goalText(left, g))}</p>`;
     if (left > 0) h += `<p class="muted">So far today: ${done} question${done === 1 ? "" : "s"} answered${mocksToday ? ` · ${mocksToday} mock${mocksToday === 1 ? "" : "s"} done` : ""}${met ? " · <b>goal met ✓</b>" : ""}</p>`;
     const nx = nextMock(), btns = [g.mock && nx && !mocksToday ? `<button type="button" class="btn small primary" data-act="build" data-kind="mock" data-arg="${nx}">Start ${esc(mockLabel(nx))}</button>` : "",
@@ -1232,6 +1336,11 @@ function themesHtml(acc){
   return h;
 }
 // Your first attempt at each numbered mock against everyone's first attempts (first, so retakes don't flatter anyone).
+function sureStatsHtml(){
+  const x = sureStats(S.att), n = x[1].n + x[2].n + x[3].n, w = sureList().length; if (n < 5) return "";
+  let h = `<h3 class="bsub">How sure you were</h3><div class="doms pgthemes">` + [3, 2, 1].map(c => { const y = x[c]; return `<div class="dom"><span>${SURE[c]} <small class="muted">${y.n} question${y.n === 1 ? "" : "s"}</small></span><span>${y.n ? pct(y.g, y.m) + "%" : "–"}</span><div class="bar"><i style="width:${pct(y.g, y.m)}%"></i></div></div>`; }).join("") + `</div>`;
+  return h + (w ? `<div class="wrow"><span>You felt sure of <b>${w}</b> question${w === 1 ? "" : "s"} but scored under ${SURE_WRONG * 100}%. Start with ${w === 1 ? "it" : "these"}: a wrong idea you trust is the costliest kind.</span><button type="button" class="btn small" data-act="build" data-kind="sure">Practise ${w === 1 ? "it" : "them"}</button></div>` : "");
+}
 function peersHtml(){
   const taken = MOCK_ORDER.map(n => ({n, a: mockAttempts(n)})).filter(x => x.a.length);
   let h = `<h3 class="bsub">Mock exams</h3>`;
@@ -1261,7 +1370,7 @@ function renderResults(){
   Object.keys(DOMAINS).forEach(d => byD[d] = {g:0, m:0, n:0, total:0});
   Q.forEach((q, i) => { if (!forPractice(i)) return; byD[q.d].total++; const a = lastAtt(i); if (a) { byD[q.d].g += a.g; byD[q.d].m += a.m; byD[q.d].n++; } });
   const themesSorted = Object.keys(THEMES).filter(t => byG[t].n).sort((x, y) => byG[x].g / byG[x].m - byG[y].g / byG[y].m);
-  h += themesHtml(byG) + peersHtml();
+  h += themesHtml(byG) + sureStatsHtml() + peersHtml();
   if (window.StudyPlan) h += `<details class="rdet" data-k="studyplan"${ui.rdet.studyplan ? " open" : ""}><summary>Study plan</summary><div class="rdet-b">${StudyPlan.html()}</div></details>`;
   h += "<!--rs-->" + activityHtml();
   h += `<h3 class="bsub">Progress over time</h3>` + progressChart();
@@ -1488,6 +1597,7 @@ async function readCode(code){
 
 // ---------- navigation ----------
 function scrollToCard(){ const c = document.getElementById("card"); if (c) c.scrollIntoView({block:"nearest"}); }
+function toCardTop(){ document.getElementById("card")?.scrollIntoView({block: "start", behavior: calm() ? "auto" : "smooth"}); }
 function focusCard(){ const el = document.querySelector("#card .qnum, #card .bh"); if (el) el.focus({preventScroll: true}); }
 function announce(msg){ const el = document.getElementById("status"); if (!el) return; el.textContent = ""; setTimeout(() => { el.textContent = msg; }, 30); }
 // Practice timer: it pauses by itself when you check an answer and restarts when you move on to a question you haven't checked.
@@ -1584,6 +1694,9 @@ document.addEventListener("click", async e => {
     case "review-q": ui.summary = false; go(+b.dataset.k); focusCard(); break;
     case "review-flagged": { ui.summary = false; const k = curList().findIndex(flagged); go(k < 0 ? 0 : k); focusCard(); break; }
     case "flag": toggleFlag(qi); break;
+    case "carry-on": { const q = +b.dataset.qi, id = PAPER_IDS.find(i => q >= PAPERS[i].from && q < PAPERS[i].to); if (!id) break; if (S.setId !== id) { timerOn = false; autoPausedSet = null; } S.setId = id; go(q - PAPERS[id].from); toCardTop(); focusCard(); break; }
+    case "sure": { const a = ansOf(set, qi), c = +b.dataset.c; if (a.c === c) delete a.c; else a.c = c; save(); render(true); document.getElementById("sure-" + c)?.focus({preventScroll: true}); break; }
+    case "keys": showKeys(); break;
     case "next-flag": {
       const list = curList(), n = list.length;
       for (let d = 1; d <= n; d++) { const k = (set.cur + d) % n; if (flagged(list[k])) { go(k); focusCard(); break; } }
@@ -1618,8 +1731,10 @@ document.addEventListener("click", async e => {
       logSetIfDone(S.setId);
       if (timerOn && !isMock(set)) { timerOn = false; autoPausedSet = S.setId; announce("Timer paused while you read the answer."); }
       save(); render(); flush();
-      { const sc = qScore(set, qi); announce(`${sc.got} out of ${sc.max} marks. The correct answer is shown below the explanations.`); }
+      { const sc = qScore(set, qi); announce(`${sc.got} out of ${sc.max} marks. The correct answer and the explanations follow.`); }
       document.querySelector("#card .scoreline")?.setAttribute("tabindex", "-1"); document.querySelector("#card .scoreline")?.focus({preventScroll: true});
+      { const r = document.querySelector("#card .result"), y = r ? r.getBoundingClientRect().top : 0; // the answer replaces what you were looking at: bring your score into view
+        if (r && (y < 60 || y > innerHeight * 0.6)) r.scrollIntoView({block: "start", behavior: calm() ? "auto" : "smooth"}); }
       break;
     case "retry": delete set.ans[qi]; delete set.chk[qi]; if (set.qs) delete set.qs[qi]; ui.fbOpen = null; ui.warn = false; resumeAfterCheck(set, qi); save(); render(); focusCard(); break;
     case "mode": if (isMock(set) || set.marked) break; if (b.dataset.mode !== set.mode) { set.mode = b.dataset.mode; ui.confirmMark = false; save(); render(); document.querySelector(`#panel [data-act="mode"][data-mode="${b.dataset.mode}"]`)?.focus(); } break;
@@ -1709,6 +1824,29 @@ document.addEventListener("keydown", e => {
   if (isMock(set) && ((!set.started && !set.marked) || ui.summary)) return;
   e.preventDefault(); toggleFlag(curQi());
 });
+// The other shortcuts on a question: 1–8 choose an option (best-three), Enter checks or moves on, ← → change question, ? lists them.
+// They press the button on screen, so they can do nothing the page doesn't offer.
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || S.view !== "practice" || ui.building || document.querySelector("dialog[open]")) return;
+  const t = e.target && e.target.closest ? e.target : document.body, press = sel => { const b = document.querySelector("#card " + sel); if (!b || b.disabled) return; e.preventDefault(); b.click(); };
+  if (t.closest("input, textarea, select, [contenteditable]") || (t !== document.body && !t.closest("#card"))) return;
+  if (e.key === "?") { e.preventDefault(); showKeys(); return; }
+  if (!document.querySelector("#card .qnum")) return; // a builder, intro or summary screen
+  if (/^[1-8]$/.test(e.key)) { press(`.pick[data-o="${e.key - 1}"]`); focusCard(); } // off the option, so Enter checks the answer rather than clearing it
+  else if (e.key === "ArrowLeft") press('[data-act="prev"]');
+  else if (e.key === "ArrowRight") { if (curSet().cur < curList().length - 1) press('[data-act="next"]'); } // never finishes a round
+  else if (e.key === "Enter" && !t.closest("button, a, summary")) press(document.querySelector('#card [data-act="check"]') ? '[data-act="check"]' : '[data-act="next"]');
+});
+function showKeys(){
+  let d = document.getElementById("keys");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "keys"; d.className = "keys"; d.setAttribute("aria-labelledby", "keys-h");
+    d.innerHTML = `<h2 id="keys-h" class="bh">Keyboard shortcuts</h2><dl>` + [["1 – 8", "Choose or clear an option (best-three questions)"], ["Enter", "Check your answer, then go to the next question"], ["← →", "Previous or next question"], ["F", "Flag or unflag the question"], ["?", "Show this list"]].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join("") +
+      `</dl><p class="muted">To rank options, press Tab to reach an option’s arrows, then Space to move it.</p><form method="dialog"><button class="btn primary">Close</button></form>`;
+    document.body.appendChild(d);
+  }
+  if (!d.open) d.showModal();
+}
 
 // ---------- timer ----------
 // Paper timers count only while you're looking at them. A mock counts wall-clock time while the site is open
@@ -2209,7 +2347,7 @@ window.addEventListener("online", flushMockEvents);
 // always open there, answered or not), the exam screen or a running mock, and never with a clock running, a form, a
 // confirmation, a drag, the Sync panel or a study plan being written. Takes plain facts so tools/test-update.mjs can check it.
 function updateMayReload(f){ return ["mocks", "results", "guide", "settings"].includes(f.view) && !f.exam && !f.mock && !f.timer && !f.building && !f.typing && !f.feedback && !f.dialog; }
-const BUILD = "9d838ac768"; // this page's build version, set by tools/build.js
+const BUILD = "db699f757c"; // this page's build version, set by tools/build.js
 // What's on screen right now, for updateMayReload and the welcome tour (an open tour counts as a dialog).
 const quietFacts = () => { const c = S.sets.custom; return {view: S.view, exam: !!(window.Exam && Exam.isOpen()), mock: !!c && mockLive(c) && !c.left, timer: timerOn, building: ui.building,
   typing: busyTyping() || !!(document.getElementById("code-in") || {}).value || !!ui.code, feedback: ui.fbOpen != null, dialog: !!syncUi.conflict || !!document.querySelector(".dragging, .confirm, .sp-go:disabled, .tour")}; };

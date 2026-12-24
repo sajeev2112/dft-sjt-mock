@@ -104,19 +104,23 @@
       fb.title = nfl ? "Practise your flagged questions" : "Flag questions to collect them here";
     }
 
-    // timed mock call-to-action
+    // "Up next" card: a mock under way, or the one thing to do next (homeStep in app.js)
     if (typeof S !== "undefined") {
       const c = S.sets.custom, live = c && c.kind === "mock" && c.limit && !c.marked;
-      const lastMock = (S.hist || []).filter(h => /mock/i.test(h.name)).slice(-1)[0];
       const left = live ? Math.max(0, c.limit - c.el) : 0, mm = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(Math.floor(left % 60)).padStart(2, "0");
-      const nx = typeof nextMock === "function" ? nextMock() : 0, name = typeof quizName === "function" ? quizName(c) : (c && c.name), which = live ? name : nx; // the numbered mock papers (app.js)
-      const label = n => typeof mockLabel === "function" ? mockLabel(n) : "Mock " + n, howMany = typeof mockCountWord === "function" ? mockCountWord() : "five";
-      const sig = [live, live && c.started, Math.floor(left / 60), lastMock && lastMock.t, which].join("|");
+      const name = typeof quizName === "function" ? quizName(c) : (c && c.name), which = live ? name : ""; // the numbered mock papers (app.js)
+      const step = live ? null : homeStep(), sig = [live, live && c.started, Math.floor(left / 60), which, JSON.stringify(step)].join("|");
       if (cta.dataset.sig !== sig) {
         cta.dataset.sig = sig;
-        cta.innerHTML = `<div class="nd-cta-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9v4l2.6 1.6M9.5 2.8h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>` +
-          `<div class="nd-cta-txt"><b>${live ? (c.started ? esc(name) + " in progress" : esc(name) + " is ready") : "Timed mock exams"}</b><span>${live && c.started ? `${mm} left · ${c.list.filter(i => complete(c, i)).length}/${c.list.length} answered` : (live ? "56 questions · 105 minutes · marked like the real test" : nx ? `${howMany.charAt(0).toUpperCase() + howMany.slice(1)} fixed papers of 56 questions in 105 minutes · next up: ${label(nx)}` : `All ${howMany} mocks taken · retake any of them`)}${!live && lastMock ? ` · last time ${Math.round(lastMock.g / lastMock.m * 100)}%` : ""}</span></div>` +
-          `<button type="button" class="btn primary nd-cta-btn" data-act="mock-quick">${live ? (c.started ? "Resume mock" : "Start the clock") : "Open Mock exams"}</button>`;
+        const ico = d => `<div class="nd-cta-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg></div>`;
+        cta.innerHTML = live
+          ? ico('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 1.6M9.5 2.8h5"/>') +
+            `<div class="nd-cta-txt"><b>${esc(name)} ${c.started ? "in progress" : "is ready"}</b><span>${c.started ? `${mm} left · ${c.list.filter(i => complete(c, i)).length}/${c.list.length} answered` : "56 questions · 105 minutes · marked like the real test"}</span></div>` +
+            `<div class="nd-cta-btns"><button type="button" class="btn primary nd-cta-btn" data-act="mock-quick">${c.started ? "Resume mock" : "Start the clock"}</button></div>`
+          : ico('<path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/>') +
+            `<div class="nd-cta-txt"><small>Up next${step.left > 0 ? ` · SJT in ${step.left} day${step.left === 1 ? "" : "s"}` : ""}</small><b>${esc(step.t)}</b>${step.b ? `<span>${esc(step.b)}</span>` : ""}</div>` +
+            `<div class="nd-cta-btns">${step.go ? `<button type="button" class="btn primary nd-cta-btn" data-act="${step.act}"${step.kind ? ` data-kind="${step.kind}"` : ""}${step.arg ? ` data-arg="${step.arg}"` : ""}${step.qi != null ? ` data-qi="${step.qi}"` : ""}>${esc(step.go)}</button>` : ""}` +
+            (step.left == null ? `<button type="button" class="nd-cta-link" data-act="view" data-v="results">Set your SJT date</button>` : "") + `</div>`;
       }
       const nf = typeof flagList === "function" ? flagList().length : Object.keys(S.flags || {}).length;
       revFlag.hidden = !nf; const rf = `⚑ Review flagged <small>${nf}</small>`; if (revFlag.innerHTML !== rf) revFlag.innerHTML = rf;

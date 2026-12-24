@@ -9,6 +9,11 @@ An unofficial practice site for the UK Dental Foundation Training (DFT) Situatio
 - Eight timed mock exams (Mock 1 to Mock 8, in their own Mock exams tab): fixed 56-question papers with no question in more than one. Mock 1, Mock 2 and Mock 3 are 168 brand-new questions used nowhere else on the site; Mock 4 to Mock 8 are balanced papers drawn from Papers 1 to 9. Each takes 105 minutes, retakes kept and every attempt reviewable, with a countdown, warnings at 15 and 5 minutes, automatic marking when time runs out and a results summary
 - Flags on any question (button or the F key), shown on the question grid, with a Flagged questions quiz
 - Quick 10 quizzes, and weak-spot, area and theme quizzes
+- An "Up next" card that suggests one thing to do now: reviews due, today's target, mistakes, or the paper you're part-way through
+- Spaced review: questions you put right after a mistake (or got right by guessing) come back after 2, 7 and 21 days
+- An optional "How sure are you?" before checking, with a Progress section showing what you were sure of but got wrong
+- An answer screen that leads with your score, then explains each option best first, labelled with where it belongs and where you put it
+- Keyboard shortcuts on every question (press ? for the list)
 - Gentle animations between questions and on reveals, switched off for anyone who prefers reduced motion
 - A modern design layer (`design.css`, `design.js`): glass header with a sliding nav pill and theme toggle, progress tiles, a timed-mock card, score rings and gauges, smoother drag-to-rank, a prominent Flag for review button, and a one-time tip explaining Sync
 - A Progress page: SJT-date countdown with a daily target and streak, accuracy by theme with a "Drill my weakest theme" button, how your mock scores compare with everyone who sat them, plus results by area, progress over time and every completed set

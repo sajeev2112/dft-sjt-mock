@@ -67,7 +67,7 @@
       j.items.map(it => `<div class="xm-row"><p class="xm-what"><span class="letter">${it.letter}</span> ${opt(it.letter)}</p><p class="xm-pos ${it.move}">${where(it)}</p><p>${it.source === "ai" ? "" : `<span class="xm-wr">Written justification: </span>`}${esc(it.why)}</p>${readHtml(it)}</div>`).join("") +
       (j.right && j.right.length ? `<p class="xm-right">✓ ${best3 ? "Right picks" : "In the right place"}: ${j.right.map(c => `<b>${c}</b>${best3 ? "" : " (" + ORD[q.k.indexOf(c)] + ")"}`).join(", ")}</p>` : "") +
       `<p class="xm-src${anyAi ? "" : " written"}">${src}</p>` +
-      (anyAi ? `<p class="xm-caveat">AI explanations can contain mistakes. Check them against the written justifications above.</p>` +
+      (anyAi ? `<p class="xm-caveat">AI explanations can contain mistakes. Check them against the written justifications.</p>` +
         `<div class="xm-fb"><button type="button" class="xm-up" data-r="1" aria-label="This explanation helped">👍</button><button type="button" class="xm-down" data-r="-1" aria-label="This explanation didn’t help">👎</button><p class="xm-thanks" role="status" aria-live="polite"></p></div>` : "");
     box.querySelector(".xm-hide").addEventListener("click", () => { bar(box, qi, ans, k); const g = box.querySelector(".xm-go"); if (g) g.focus(); });
     if (anyAi) feedback(box, qi, ans, k);

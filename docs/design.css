@@ -432,19 +432,19 @@ html.nd .nd-progress{will-change:transform}
    From 960px wide (iPad landscape, a 13-inch laptop and up) the card uses two columns. Below 1640px there is no room for the score panel beside
    the card as well, so while a result is showing the panel drops underneath, laid out as a row, and the card gets the full width. */
 @media (min-width:960px){
-  html.nd #card:has(> .result){display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); column-gap:34px; grid-auto-flow:row dense; align-items:start}
-  html.nd #card:has(> .result) > *{grid-column:1 / -1}
-  html.nd #card:has(> .result) > .xcol{grid-column:1}
-  html.nd #card:has(> .result) > .result{grid-column:2; margin-top:0; padding-top:0; border-top:0}
-  html.nd #card:has(> .result) > .actions{margin-top:22px}
-  html.nd #card:has(> .result) .compare{grid-template-columns:1fr}
-  html.nd #card:has(> .result) .rlinks{max-width:none}
+  html.nd .reveal{display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:auto 1fr; column-gap:34px; align-items:start}
+  html.nd .reveal > .xcol{grid-column:1; grid-row:1 / 3; margin-top:0}
+  html.nd .reveal > .result{grid-column:2; margin-top:0; padding-top:0; border-top:0}
+  html.nd .reveal > .rmore{grid-column:2}
+  html.nd #card:has(> .reveal) > .actions{margin-top:22px}
+  html.nd #card:has(> .reveal) .compare{grid-template-columns:1fr}
+  html.nd #card:has(> .reveal) .rlinks{max-width:none}
 }
 @media (min-width:960px) and (max-width:1639px){
-  html.nd .layout:has(#card > .result){grid-template-columns:minmax(0,1fr)}
-  html.nd .layout:has(#card > .result) .panel{position:static; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px 32px; align-items:start}
-  html.nd .layout:has(#card > .result) .panel .divider{display:none}
-  html.nd .layout:has(#card > .result) .panel .saved{grid-column:1 / -1}
+  html.nd .layout:has(#card > .reveal){grid-template-columns:minmax(0,1fr)}
+  html.nd .layout:has(#card > .reveal) .panel{position:static; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px 32px; align-items:start}
+  html.nd .layout:has(#card > .reveal) .panel .divider{display:none}
+  html.nd .layout:has(#card > .reveal) .panel .saved{grid-column:1 / -1}
 }
 
 /* ---------- pattern guide: full width, with a sticky contents list on wider screens ---------- */
@@ -887,3 +887,55 @@ html.nd .nd-revmis small{background:var(--bad)}
 .tour-skip{border-color:transparent!important; background:transparent!important; color:var(--ink-3)!important}
 .tourlink{padding:0; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
 @media (prefers-reduced-motion: reduce){ .tour-ring, .tour-card{transition:none} }
+
+/* ---------- the answer screen: score first, then each explanation with where its option belongs ---------- */
+.reveal > .xcol{margin-top:16px}
+.rmore{display:grid; gap:10px; margin-top:12px}
+.result{scroll-margin-top:calc(var(--hdr, 0px) + 12px)}
+#card{scroll-margin-top:calc(var(--hdr, 0px) + 12px)}
+.xpos{display:block; margin-bottom:4px; font-size:0.8125rem; line-height:1.4; color:var(--ink-2)}
+.xpos b{font-weight:600}
+.xpos.b4 b{color:var(--good)} .xpos.b3 b, .xpos.b2 b{color:var(--near)} .xpos.b1 b, .xpos.b0 b{color:var(--bad)}
+.surenote{margin:0; padding:10px 12px; border-radius:12px; background:var(--near-soft); font-size:0.875rem; line-height:1.5}
+.vstrip{display:none}
+.pgthemes + .wrow{margin-top:12px}
+.sure{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:16px; font-size:0.875rem; color:var(--ink-2)}
+.sure small{color:var(--ink-3)}
+.sureb{display:flex; flex-wrap:wrap; gap:8px}
+.sure .chipbtn[aria-pressed="true"]{background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:600}
+
+/* ---------- "Up next" card ---------- */
+html.nd .nd-cta-txt small{font-size:0.8125rem; opacity:.85}
+.nd-cta-btns{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; position:relative; z-index:1}
+.nd-cta-link{padding:8px 0; border:0; background:none; color:inherit; font:500 0.875rem var(--sans); text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+
+/* ---------- keyboard shortcuts ---------- */
+.kbhint{justify-self:start; font-size:0.8125rem}
+@media (pointer:coarse), (max-width:640px){ .kbhint{display:none} }
+.keys{width:min(440px, calc(100vw - 32px)); box-sizing:border-box; padding:22px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink)}
+.keys::backdrop{background:rgba(6,18,16,.55)}
+.keys dl{display:grid; grid-template-columns:auto minmax(0, 1fr); gap:10px 16px; align-items:baseline; margin:14px 0; font-size:0.9062rem}
+.keys dd{margin:0} .keys form{margin-top:14px}
+.keys kbd{display:inline-block; padding:2px 8px; border:1px solid var(--line); border-radius:6px; background:var(--surface-2); font:600 0.8125rem var(--mono); white-space:nowrap}
+
+/* ---------- phones: the question starts sooner, and the answer is one list rather than three ---------- */
+@media (max-width:640px){
+  html.nd .nd-stats{grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px}
+  html.nd .nd-stat{display:block; padding:8px 6px; text-align:center; align-self:stretch}
+  html.nd .nd-stat b{font-size:0.9375rem}
+  html.nd .nd-stat span{display:block; margin-top:3px; font:500 0.6875rem/1.2 var(--sans); letter-spacing:0; text-transform:none}
+  html.nd .nd-cta-ico{display:none}
+  html.nd .nd-cta-txt{flex-basis:100%}
+  html.nd .nd-cta-txt b{font-size:1.0625rem}
+  .nd-cta-btns{width:100%}
+  html.nd .nd-cta-btns .nd-cta-btn{flex:1; width:auto}
+  .qhead{position:relative; padding-top:4px}
+  .qnum{flex-basis:100%; min-height:30px; padding-right:96px}
+  html.nd .chips .flagbtn{position:absolute; top:-8px; right:0; margin-block:0}
+  .compare{display:none}
+  .vstrip{display:grid; grid-template-columns:auto minmax(0, 1fr); gap:8px 14px; align-items:center; font-size:0.875rem; color:var(--ink-2)}
+  .vs{display:flex; gap:6px}
+  .vs i{display:grid; place-items:center; width:32px; height:32px; border-radius:8px; font:600 0.875rem var(--mono); background:var(--bad-soft); color:var(--bad)}
+  .vs i.key{background:var(--good); color:var(--surface)}
+  .vs i.b4{background:var(--good-soft); color:var(--good)} .vs i.b3, .vs i.b2{background:var(--near-soft); color:var(--near)}
+}
