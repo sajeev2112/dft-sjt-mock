@@ -118,9 +118,9 @@ Object.values(TAG_READ).forEach(id => { if (!SECTIONS[id]) errors.push("guide se
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
 
 // ---- Static, crawlable pages (no JavaScript needed): topic list, pattern guide, playbooks, plus sitemap.xml and llms.txt.
-// Only the public teaching material is published this way. No question text, options or keys.
+// The teaching material, plus six sample questions from Paper 1 (tools/pages.js). No other question text, options or keys.
 {
-  const BASE = "https://sajeev2112.github.io/dft-sjt-mock/", today = new Date().toISOString().slice(0, 10);
+  const BASE = "https://dentalsjt.me/", slug = f => f.replace(/\.html$/, ""), today = new Date().toISOString().slice(0, 10);
   const esc = t => String(t).replace(/&(?!amp;|lt;|gt;|quot;|#\d+;)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const PQ = Q.filter(q => !q.mk && !HELD.has(q.p)); // the practice bank: the published pages count practice questions only (the brand-new mocks' are not in any paper; a held paper is left out)
   const countBy = f => { const c = {}; PQ.forEach(q => { c[f(q)] = (c[f(q)] || 0) + 1; }); return c; };
@@ -128,7 +128,10 @@ if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
   const PAGES = [
     {file: "topics.html", nav: "Topics", title: "Topics covered", desc: `The 12 themes and 4 skill areas covered by the ${PQ.length} practice questions for the Dental Foundation Training situational judgement test (SJT).`},
     {file: "pattern-guide.html", nav: "Pattern guide", title: "Pattern guide: how DFT SJT answers are keyed", desc: "How the Dental Foundation Training SJT works and the patterns behind its answers: the priority order, the escalation ladder, what top and bottom options look like, traps and technique."},
-    {file: "playbooks.html", nav: "Playbooks", title: "Theme playbooks", desc: "For each of the 12 DFT SJT themes: what usually ranks high, what usually ranks low, and the nuance that changes the order."}
+    {file: "playbooks.html", nav: "Playbooks", title: "Theme playbooks", desc: "For each of the 12 DFT SJT themes: what usually ranks high, what usually ranks low, and the nuance that changes the order."},
+    {file: "format-and-scoring.html", nav: "Format and scoring", title: "DFT SJT format and scoring", desc: "How the Dental Foundation Training SJT works: 56 questions in 105 minutes, how ranking and choose-three questions are marked, pilot questions and ties."},
+    {file: "key-dates.html", nav: "Key dates", title: "DFT SJT key dates", desc: "Dental Foundation Training recruitment dates: applications, the SJT window, preferencing, offers and when you get your SJT score."},
+    {file: "sample-questions.html", nav: "Sample questions", title: "Free DFT SJT sample questions with answers", desc: "Six free practice questions for the Dental Foundation Training SJT, covering ranking and choose-three formats, each with the answer and a reason for every option."}
   ];
   const css = `:root{--bg:#f6f8f7;--card:#fff;--ink:#14201e;--ink2:#41534f;--line:#d6dfdc;--accent:#0e6a62}@media(prefers-color-scheme:dark){:root{--bg:#0e1413;--card:#151d1c;--ink:#e8efed;--ink2:#a7b8b4;--line:#27332f;--accent:#6fcfc0}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Georgia,"Times New Roman",serif}main,header,footer{max-width:820px;margin:0 auto;padding:0 20px}header{padding-top:28px}
@@ -138,9 +141,10 @@ h1{font-size:2rem;line-height:1.2;margin:.6em 0 .3em}h2{font-size:1.35rem;margin
 .cta{display:inline-block;margin:1.4em 0;padding:11px 18px;background:var(--accent);color:#fff;border-radius:10px;font:600 16px/1 system-ui,sans-serif;text-decoration:none}@media(prefers-color-scheme:dark){.cta{color:#0e1413}}
 .ladder{list-style:none;padding:0}.ladder li{display:flex;gap:12px;margin:.5em 0}.ladder li>span{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font:600 13px system-ui,sans-serif}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}@media(max-width:620px){.cols{grid-template-columns:1fr}}.gcols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}@media(max-width:620px){.gcols{grid-template-columns:1fr}}
+.opts{list-style:none;padding:0}.opts li{margin:.55em 0}.why,.src{color:var(--ink2);font-size:.92em}summary{cursor:pointer;color:var(--accent);font:600 16px/1.5 system-ui,sans-serif;padding:8px 0}
 footer{padding:28px 20px 48px;color:var(--ink2);font:14px/1.5 system-ui,sans-serif}.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 22px 18px;margin:18px 0}`;
   const shell = (pg, body) => {
-    const url = BASE + pg.file, ld = {"@context": "https://schema.org", "@type": "WebPage", name: pg.title + " | DFT SJT Mock Question Bank", description: pg.desc, url, isPartOf: {"@type": "WebSite", name: "DFT SJT Mock Question Bank", url: BASE}, inLanguage: "en-GB"};
+    const url = BASE + slug(pg.file), ld = {"@context": "https://schema.org", "@type": "WebPage", name: pg.title + " | DFT SJT Mock Question Bank", description: pg.desc, url, isPartOf: {"@type": "WebSite", name: "DFT SJT Mock Question Bank", url: BASE}, inLanguage: "en-GB"};
     return `<!doctype html>
 <html lang="en-GB">
 <head>
@@ -163,7 +167,7 @@ footer{padding:28px 20px 48px;color:var(--ink2);font:14px/1.5 system-ui,sans-ser
 <body>
 <header>
 <p class="eyebrow">Unofficial practice · Dental Foundation Training SJT</p>
-<nav aria-label="Pages"><a href="./">Practice questions</a>${PAGES.map(p => `<a href="${p.file}"${p.file === pg.file ? ' aria-current="page"' : ""}>${p.nav}</a>`).join("")}</nav>
+<nav aria-label="Pages"><a href="./">Practice questions</a>${PAGES.map(p => `<a href="${slug(p.file)}"${p.file === pg.file ? ' aria-current="page"' : ""}>${p.nav}</a>`).join("")}</nav>
 </header>
 <main>
 <h1>${esc(pg.title)}</h1>
@@ -182,13 +186,13 @@ ${body}
 <h2>Four skill areas</h2>
 <table><thead><tr><th>Area</th><th>What it tests</th><th>Questions</th></tr></thead><tbody>${Object.keys(DOMAINS).map(d => `<tr><td>${esc(DOMAINS[d])}</td><td>${esc(dTxt(d))}</td><td>${byDomain[d] || 0}</td></tr>`).join("")}</tbody></table>
 <h2>Twelve themes</h2>
-<table><thead><tr><th>Theme</th><th>Questions</th><th>Playbook</th></tr></thead><tbody>${Object.keys(THEMES).map(t => `<tr><td>${esc(THEMES[t])}</td><td>${byTheme[t] || 0}</td><td><a href="playbooks.html#theme-${t}">Read the playbook</a></td></tr>`).join("")}</tbody></table>
+<table><thead><tr><th>Theme</th><th>Questions</th><th>Playbook</th></tr></thead><tbody>${Object.keys(THEMES).map(t => `<tr><td>${esc(THEMES[t])}</td><td>${byTheme[t] || 0}</td><td><a href="playbooks#theme-${t}">Read the playbook</a></td></tr>`).join("")}</tbody></table>
 <h2>Question formats</h2>
 <table><thead><tr><th>Format</th><th>What you do</th><th>Questions</th></tr></thead><tbody>
 <tr><td>Ranking: actions</td><td>Rank five actions from most to least appropriate.</td><td>${byType.rank || 0}</td></tr>
 <tr><td>Ranking: considerations</td><td>Rank five considerations from most to least important.</td><td>${byType.consider || 0}</td></tr>
 <tr><td>Best three of eight</td><td>Choose the three most appropriate of eight actions.</td><td>${byType.best3 || 0}</td></tr></tbody></table>
-<p>See the <a href="pattern-guide.html">pattern guide</a> for how answers are keyed and the <a href="playbooks.html">playbooks</a> for each theme.</p>`;
+<p>See the <a href="pattern-guide">pattern guide</a> for how answers are keyed and the <a href="playbooks">playbooks</a> for each theme.</p>`;
   fs.writeFileSync(path.join(root, "docs/topics.html"), shell(PAGES[0], topics));
   // 2) pattern guide: the same sections the app shows
   const guide = gctx.GUIDE.map(g => `<section class="sec" id="${g.id}"><h2>${esc(g.title)}</h2>${g.html}</section>`).join("\n");
@@ -196,17 +200,25 @@ ${body}
   // 3) playbooks
   const play = Object.keys(THEMES).map(t => { const p = gctx.PLAYBOOKS[t]; return `<section class="sec" id="theme-${t}"><h2>${esc(THEMES[t])}</h2><p>${byTheme[t] || 0} practice questions.</p><div class="cols"><div><h3>Usually ranks high</h3><ul>${p.high.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div><div><h3>Usually ranks low</h3><ul>${p.low.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div><p><b>Nuance:</b> ${esc(p.note)}</p></section>`; }).join("\n");
   fs.writeFileSync(path.join(root, "docs/playbooks.html"), shell(PAGES[2], `<p class="lead">For each theme: what the keys usually reward, what they usually mark down, and the nuance that changes the order. They describe patterns, not a script: each question's own facts decide.</p>\n${play}`));
+  // 4) format and scoring, key dates, sample questions
+  const extra = require("./pages.js");
+  fs.writeFileSync(path.join(root, "docs/format-and-scoring.html"), shell(PAGES[3], extra.FORMAT));
+  fs.writeFileSync(path.join(root, "docs/key-dates.html"), shell(PAGES[4], extra.KEYDATES));
+  fs.writeFileSync(path.join(root, "docs/sample-questions.html"), shell(PAGES[5], extra.samples(Q, esc)));
   // sitemap and llms.txt
-  const urls = ["", ...PAGES.map(p => p.file)];
+  const urls = ["", ...PAGES.map(p => slug(p.file))];
   fs.writeFileSync(path.join(root, "docs/sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${BASE}${u}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`);
   fs.writeFileSync(path.join(root, "docs/llms.txt"), `# DFT SJT Mock Question Bank
 
 > Free, unofficial practice for the Dental Foundation Training (DFT) situational judgement test: ${PQ.length} original questions with drag-to-rank answers, a timed 56-question mock, near-miss scoring and a pattern guide. The app itself runs in the browser and needs JavaScript; the teaching material is also published as plain pages.
 
 ## Read these
-- [Topics covered](${BASE}topics.html): the 12 themes, 4 skill areas and 3 question formats.
-- [Pattern guide](${BASE}pattern-guide.html): how the test works and how answers are keyed (priority order, escalation ladder, traps, technique).
-- [Theme playbooks](${BASE}playbooks.html): what usually ranks high and low in each theme.
+- [Topics covered](${BASE}topics): the 12 themes, 4 skill areas and 3 question formats.
+- [Pattern guide](${BASE}pattern-guide): how the test works and how answers are keyed (priority order, escalation ladder, traps, technique).
+- [Theme playbooks](${BASE}playbooks): what usually ranks high and low in each theme.
+- [Format and scoring](${BASE}format-and-scoring): length, question types, marking, pilot questions and ties.
+- [Key dates](${BASE}key-dates): applications, the SJT window, offers and scores.
+- [Sample questions](${BASE}sample-questions): six questions with answers and reasons.
 
 ## Notes
 - Unofficial and not affiliated with NHS England, COPDEND, HEIW or NIMDTA. The keys are reasoned judgements, not official answers.

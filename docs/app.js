@@ -2331,8 +2331,59 @@ try { if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes
   new PerformanceObserver(l => { for (const t of l.getEntries()) if (t.duration > 1000) report("slow", {ms: t.duration}); }).observe({type: "longtask"}); } catch(e) {}
 
 // ---------- private usage stats ----------
+// ---------- moving to dentalsjt.me ----------
+// Browsers keep saved progress separately for each address, so it has to be carried across. At an old address: with nothing
+// saved (or once moved) the visitor goes straight to the new one; with saved progress a bar offers to move it. The progress travels
+// in the part of the address after "#", which is never sent to a server, and the old copy is left alone (add ?stay to see it).
+const HOME = "https://dentalsjt.me/", OLD_SITES = {w: WORKER + "/", g: "https://sajeev2112.github.io/dft-sjt-mock/"};
+const OLD_HOME = Object.keys(OLD_SITES).find(k => new URL(OLD_SITES[k]).hostname === location.hostname) || ""; // "w", "g", or "" when this isn't an old address
+// Progress arriving from an old address: #move=<w or g>.<progress code>. Taken out of the address bar at once.
+const MOVE_IN = /^#move=([wg])\.(SJT[01]\.[\w-]+)$/.exec(location.hash);
+if (MOVE_IN) history.replaceState(null, "", location.pathname + location.search);
+const MOVED_KEY = "dft-moved";
+function hasWork(s){ return !!(answeredCount(s) || s.mocks.length || s.exam || Object.keys(s.flags).length || Object.values(s.sets).some(x => x && Object.keys(x.ans).length)); }
+function moveStep(f){ return !f.old || f.stay || !f.online ? "stay" : f.app || (f.work && !f.moved) ? "ask" : "go"; }
+function moveFacts(){
+  let moved = false; try { moved = localStorage.getItem(MOVED_KEY) === "1"; } catch(e) {}
+  const app = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  return {old: !!OLD_HOME, stay: /[?&]stay\b/.test(location.search), online: navigator.onLine, app, work: hasWork(S) || !!SY, moved};
+}
+function moveBar(text, buttons){
+  document.querySelectorAll("#move-bar, #update-bar").forEach(x => x.remove());
+  const bar = document.createElement("div"); bar.id = "move-bar"; bar.setAttribute("role", "status");
+  bar.innerHTML = `<span>${esc(text)}</span>`;
+  buttons.forEach(([label, act], i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (!i) b.className = "primary"; b.onclick = () => { bar.remove(); act && act(); }; bar.appendChild(b); });
+  document.body.appendChild(bar);
+}
+async function offerMove(){
+  await idbFirst; await new Promise(r => setTimeout(r, 0)); // a backup copy may have been restored just now
+  const f = moveFacts(), step = moveStep(f);
+  if (f.stay) { try { localStorage.removeItem(MOVED_KEY); } catch(e) {} }
+  if (step === "go") location.replace(HOME + location.hash);
+  if (step === "ask") moveBar("This site has moved to dentalsjt.me." + (f.work ? " Your saved progress can come with you." : ""), [["Move now", async () => {
+    crumb("move-out"); keepUnsaved();
+    const code = f.work ? "#move=" + OLD_HOME + "." + await makeCode() : "";
+    try { localStorage.setItem(MOVED_KEY, "1"); } catch(e) {}
+    location.href = HOME + code;
+  }], ["Later"]]);
+}
+async function takeMove(from, code){
+  let n;
+  try { n = await readCode(code); }
+  catch(e) { moveBar("Your progress didn’t come across. It’s still saved at the old address.", [["Go back to it", () => { location.href = OLD_SITES[from] + "?stay"; }], ["Close"]]); return; }
+  await idbFirst; await new Promise(r => setTimeout(r, 0));
+  const finish = copy => {
+    crumb("move-in"); S = copy; S.view = "practice"; timerOn = false; autoPausedSet = null; save(true, false, true);
+    try { localStorage.setItem(TOUR_KEY, "1"); } catch(e) {} // they already know the site
+    render(); flush();
+    moveBar("Your progress is here. Use dentalsjt.me from now on. If you use Sync, sign in to it again.", [["OK"]]);
+  };
+  if (!hasWork(S)) finish(n);
+  else moveBar("Add the progress from the old address to what’s already saved here?", [["Add it", () => finish(mergeState(S, n))], ["No thanks"]]); // asked, because anyone could make such a link
+}
 // One anonymous visit per page load (random browser code only); respects the anonymous-sharing setting.
 function countVisit(){
+  if (moveStep(moveFacts()) === "go") return; // about to be sent to the new address, which counts it
   // A reload the site started itself to install an update is not a new visit.
   try { if (sessionStorage.getItem("dft-update-reload")) { sessionStorage.removeItem("dft-update-reload"); return; } } catch (e) {}
   if (!S.share || location.protocol === "file:" || /^(localhost|127\.)/.test(location.hostname)) return;
@@ -2347,7 +2398,7 @@ window.addEventListener("online", flushMockEvents);
 // always open there, answered or not), the exam screen or a running mock, and never with a clock running, a form, a
 // confirmation, a drag, the Sync panel or a study plan being written. Takes plain facts so tools/test-update.mjs can check it.
 function updateMayReload(f){ return ["mocks", "results", "guide", "settings"].includes(f.view) && !f.exam && !f.mock && !f.timer && !f.building && !f.typing && !f.feedback && !f.dialog; }
-const BUILD = "db699f757c"; // this page's build version, set by tools/build.js
+const BUILD = "61982077f1"; // this page's build version, set by tools/build.js
 // What's on screen right now, for updateMayReload and the welcome tour (an open tour counts as a dialog).
 const quietFacts = () => { const c = S.sets.custom; return {view: S.view, exam: !!(window.Exam && Exam.isOpen()), mock: !!c && mockLive(c) && !c.left, timer: timerOn, building: ui.building,
   typing: busyTyping() || !!(document.getElementById("code-in") || {}).value || !!ui.code, feedback: ui.fbOpen != null, dialog: !!syncUi.conflict || !!document.querySelector(".dragging, .confirm, .sp-go:disabled, .tour")}; };
@@ -2372,7 +2423,7 @@ function tourSeen(){ try { return localStorage.getItem(TOUR_KEY) === "1"; } catc
 // Starts by itself only if not seen, never over the update banner, and only on a quiet screen: one where an update may
 // reload, or Practice with nothing under way (no quiz, no exam-mode paper, no half-answered question).
 function tourMayStart(f){ return f.seen === false && !f.update && (updateMayReload(f) || f.view === "practice" && f.idle && updateMayReload({...f, view: "results"})); }
-function tourFacts(){ const set = curSet(), qi = curQi(); return {...quietFacts(), seen: tourSeen(), update: !!document.getElementById("update-bar"), idle: S.setId !== "custom" && set.mode !== "exam" && (!started(set, qi) || revealed(set, qi))}; }
+function tourFacts(){ const set = curSet(), qi = curQi(); return {...quietFacts(), seen: tourSeen(), update: !!document.querySelector("#update-bar, #move-bar"), idle: S.setId !== "custom" && set.mode !== "exam" && (!started(set, qi) || revealed(set, qi))}; }
 let tour = null; // {i, from: where you were, el: the overlay}
 function startTour(){
   if (tour) return;
@@ -2458,7 +2509,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   const reloadNow = () => { crumb("update-reload"); reloading = true; markUpdateReload(); keepUnsaved(); location.reload(); };
   const reloadIfQuiet = () => { if (updateWaiting && !reloading && updateMayReload(quietFacts())) { reloadNow(); return true; } return false; };
   const showUpdateBar = () => {
-    if (document.getElementById("update-bar")) return;
+    if (document.querySelector("#update-bar, #move-bar")) return;
     crumb("update-bar");
     const bar = document.createElement("div");
     bar.id = "update-bar"; bar.setAttribute("role", "status");
@@ -2497,6 +2548,7 @@ countVisit();
 flushMockEvents();
 renderSyncButton();
 syncOnStart();
+if (MOVE_IN) takeMove(MOVE_IN[1], MOVE_IN[2]); else if (OLD_HOME) offerMove();
 (async () => {
   const backup = await idbFirst;
   if (backup) {

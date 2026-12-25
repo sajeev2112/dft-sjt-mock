@@ -20,6 +20,7 @@ class Stmt {
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png"};
 const ASSETS = { async fetch(req){
   let p = decodeURIComponent(new URL(req.url).pathname); if (p.endsWith("/")) p += "index.html";
+  if (!path.extname(p) && fs.existsSync(path.join(root, p + ".html"))) p += ".html"; // as Cloudflare does: /topics is topics.html
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response("Not found", {status: 404});
   return new Response(fs.readFileSync(f), {headers: {"Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-cache"}});
 } };

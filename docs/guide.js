@@ -3,7 +3,7 @@ const GUIDE = [
 {id:"format", title:"How the test works", html:`
 <p class="lead">The DFT SJT is 100% of your national ranking for Dental Foundation Training in England, Wales and Northern Ireland. Scotland recruits separately.</p>
 <table class="gtable"><tbody>
-<tr><th>Length</th><td>56 questions in 105 minutes (about 1 min 52 s each). 50 are scored; 6 are unmarked pilots you can’t identify.</td></tr>
+<tr><th>Length</th><td>56 questions in 105 minutes (about 1 min 52 s each). 50 are scored; 6 are pilots you can’t identify, which only count to break ties.</td></tr>
 <tr><th>Your role</th><td>A Foundation Dentist in a training practice, with an Educational Supervisor (ES) and a Training Programme Director (TPD).</td></tr>
 <tr><th>Ranking items</th><td>Rank 5 options from most to least appropriate. Usually actions; sometimes considerations, ranked by importance.</td></tr>
 <tr><th>Best-three items</th><td>Choose the 3 most appropriate of 8 options.</td></tr>

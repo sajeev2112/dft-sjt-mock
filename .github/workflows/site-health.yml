@@ -20,7 +20,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SITE: https://dft-sjt-mock.sajeev-r13.workers.dev
+      SITE: https://dentalsjt.me
+      OLD: https://dft-sjt-mock.sajeev-r13.workers.dev
       MIRROR: https://sajeev2112.github.io/dft-sjt-mock/
     steps:
       - name: Check the site, the API and the error counts
@@ -35,6 +36,9 @@ jobs:
 
           code=$(fetch "$SITE/app.js")
           [ "$code" = "200" ] || add "App script (app.js) returned HTTP $code"
+
+          code=$(fetch "$OLD/version.json")
+          [ "$code" = "200" ] || add "Old address (workers.dev) returned HTTP $code"
 
           code=$(fetch "$MIRROR")
           [ "$code" = "200" ] || add "GitHub Pages copy returned HTTP $code"

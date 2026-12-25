@@ -336,7 +336,7 @@
     // install card: after a few questions, if the app isn't installed and wasn't dismissed
     const answered = Object.keys(S.att || {}).length;
     const canPrompt = typeof installPrompt !== "undefined" && installPrompt;
-    const show = S.view === "practice" && !standalone() && get("dft-install-x") !== "1" && answered >= 3 && (canPrompt || ios) && !live;
+    const show = S.view === "practice" && !OLD_HOME && !standalone() && get("dft-install-x") !== "1" && answered >= 3 && (canPrompt || ios) && !live;
     install.hidden = !show;
     if (show && install.dataset.mode !== (canPrompt ? "p" : "i")) {
       install.dataset.mode = canPrompt ? "p" : "i";
